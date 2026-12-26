@@ -1,3 +1,90 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Compraê | Área do vendedor</title><style>:root{--azul:#093575;--laranja:#fa7800}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f2f6fb;color:#18304e}header{background:var(--azul);color:white;padding:20px;text-align:center}header strong{font-size:34px;font-style:italic}header span{color:#ffa33d}main{max-width:900px;margin:25px auto;padding:0 15px}.box{background:white;border-radius:17px;padding:25px;box-shadow:0 6px 20px #092f6c16;margin-bottom:18px}h1,h2{color:var(--azul)}h1{font-size:25px}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{background:#eaf1fa;color:var(--azul)}button{border:0;border-radius:9px;padding:12px 17px;font-weight:700;cursor:pointer}button.primary{background:var(--laranja);color:white}button:disabled{opacity:.5;cursor:wait}input,select{width:100%;padding:12px;border:1px solid #bdc9da;border-radius:8px;margin:6px 0 14px;font:inherit}label{font-weight:bold;font-size:14px}.hidden{display:none}.msg{padding:12px;background:#eef6ff;border-radius:8px;white-space:pre-wrap;min-height:18px}.warning{background:#fff3df;padding:13px;border-radius:8px;font-size:14px}a{color:var(--azul)}button:focus-visible,input:focus-visible{outline:3px solid #ffad55}footer{text-align:center;color:#62758e;font-size:13px;padding:20px}</style></head><body><header><strong>Compra<span>ê</span> 🛍️</strong><p>O Brasil inteiro comprando e vendendo!</p></header><main><div class="box"><h1>Área do vendedor</h1><p>Crie sua conta ou entre para publicar e gerenciar os produtos da sua loja.</p><p id="setup" class="warning hidden">⚙️ Falta configurar o Supabase. Preencha o arquivo <b>config.js</b> com a URL e a chave pública do seu projeto e publique os arquivos novamente.</p><div id="loggedOut"><div class="tabs"><button type="button" id="showSignup">Criar conta</button><button type="button" id="showLogin">Entrar</button><button type="button" id="showReset">Esqueci minha senha</button></div><form id="signup"><h2>Cadastrar minha loja</h2><label>Nome da loja<input name="loja" required minlength="2" maxlength="80" autocomplete="organization"></label><label>Tipo de vendedor<select name="tipo"><option value="CPF">Pessoa física (CPF)</option><option value="CNPJ">Empresa (CNPJ)</option></select></label><label>Seu e-mail<input name="email" type="email" required autocomplete="email"></label><label>Crie uma senha (mínimo 8 caracteres)<input name="senha" type="password" required minlength="8" autocomplete="new-password"></label><button class="primary" type="submit">Criar conta</button></form><form id="login" class="hidden"><h2>Entrar na minha loja</h2><label>E-mail<input name="email" type="email" required autocomplete="email"></label><label>Senha<input name="senha" type="password" required autocomplete="current-password"></label><button class="primary" type="submit">Entrar</button></form><form id="reset" class="hidden"><h2>Recuperar acesso</h2><label>E-mail cadastrado<input name="email" type="email" required autocomplete="email"></label><button class="primary" type="submit">Enviar link de recuperação</button></form><form id="newPassword" class="hidden"><h2>Definir nova senha</h2><label>Nova senha<input name="senha" type="password" minlength="8" required autocomplete="new-password"></label><button class="primary" type="submit">Salvar nova senha</button></form></div><div id="loggedIn" class="hidden"><h2>Bem-vindo à sua loja!</h2><p id="userInfo"></p><p class="warning">✅ Seu acesso está autenticado. O painel de produtos e a aprovação administrativa ainda serão integrados. O cadastro não significa aprovação comercial do vendedor.</p><button id="logout" class="primary" type="button">Sair da conta</button></div><p id="message" class="msg" role="status" aria-live="polite">Preencha os dados para começar.</p></div><p><a href="../index.html">← Voltar à página inicial do Compraê</a></p></main><footer>Compraê • Cadastro de vendedores • Não informe CPF ou CNPJ completo nesta versão.</footer><script src="./config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>
-(()=>{'use strict';const $=id=>document.getElementById(id), forms=['signup','login','reset','newPassword'];let client=null,recovery=false;function msg(text){$('message').textContent=text}function show(id){forms.forEach(x=>$(x).classList.toggle('hidden',x!==id));msg('')}function busy(form,on){form.querySelector('button[type=submit]').disabled=on}function errorText(e){return e?.message||'Não foi possível concluir. Tente novamente.'}function ready(){if(!client){msg('Configuração pendente. Entre em contato com o administrador do Compraê.');return false}return true}const c=window.COMPRAE_CONFIG||{};if(c.url&&/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(c.url)&&c.publishableKey&&c.publishableKey.startsWith('sb_publishable_')&&window.supabase?.createClient){client=window.COMPRAE_SUPABASE_CLIENT=window.supabase.createClient(c.url,c.publishableKey)}else{$('setup').classList.remove('hidden')}function logged(user){$('loggedOut').classList.toggle('hidden',!!user);$('loggedIn').classList.toggle('hidden',!user);if(user){const meta=user.user_metadata||{};$('userInfo').textContent='Loja: '+(meta.loja||'Não informada')+' | E-mail: '+user.email+' | Tipo: '+(meta.tipo||'Não informado')}}$('showSignup').onclick=()=>show('signup');$('showLogin').onclick=()=>show('login');$('showReset').onclick=()=>show('reset');$('signup').addEventListener('submit',async e=>{e.preventDefault();if(!ready())return;const f=e.currentTarget,v=new FormData(f);busy(f,true);try{const {data,error}=await client.auth.signUp({email:String(v.get('email')).trim(),password:String(v.get('senha')),options:{data:{loja:String(v.get('loja')).trim(),tipo:String(v.get('tipo'))},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;f.reset();msg(data.session?'Conta criada. Você já está conectado.':'Solicitação recebida. Confira seu e-mail para confirmar a conta. Se já houver cadastro, use a recuperação de senha.')}catch(err){msg('Erro: '+errorText(err))}finally{busy(f,false)}});$('login').addEventListener('submit',async e=>{e.preventDefault();if(!ready())return;const f=e.currentTarget,v=new FormData(f);busy(f,true);try{const {error}=await client.auth.signInWithPassword({email:String(v.get('email')).trim(),password:String(v.get('senha'))});if(error)throw error;f.reset();msg('Login realizado com sucesso.')}catch(err){msg('Não foi possível entrar: '+errorText(err))}finally{busy(f,false)}});$('reset').addEventListener('submit',async e=>{e.preventDefault();if(!ready())return;const f=e.currentTarget;busy(f,true);try{const {error}=await client.auth.resetPasswordForEmail(f.elements.email.value.trim(),{redirectTo:location.origin+location.pathname});if(error)throw error;f.reset();msg('Se o e-mail estiver cadastrado, você receberá instruções para redefinir a senha.')}catch(err){msg('Erro: '+errorText(err))}finally{busy(f,false)}});$('newPassword').addEventListener('submit',async e=>{e.preventDefault();if(!ready())return;const f=e.currentTarget;busy(f,true);try{const {error}=await client.auth.updateUser({password:f.elements.senha.value});if(error)throw error;recovery=false;f.reset();msg('Senha atualizada. Você pode acessar sua conta.');const {data}=await client.auth.getUser();logged(data.user)}catch(err){msg('Erro: '+errorText(err))}finally{busy(f,false)}});$('logout').onclick=async()=>{if(!ready())return;const {error}=await client.auth.signOut();msg(error?errorText(error):'Você saiu da conta.');if(!error){logged(null);show('login');msg('Você saiu da conta.')}};if(client){client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recovery=true;logged(null);show('newPassword');msg('Defina sua nova senha.')}else if(!recovery)logged(session?.user||null)});client.auth.getUser().then(({data,error})=>{if(!error&&!recovery)logged(data.user)}).catch(()=>msg('Não foi possível verificar sua sessão.'))}})();
-</script><script src="./seller-products.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compraê | Área do vendedor</title>
+  <style>
+    :root{--blue:#093575;--orange:#fa7800}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,sans-serif;background:#f2f6fb;color:#18304e}
+    header{background:var(--blue);color:white;padding:20px;text-align:center}
+    header strong{font-size:34px;font-style:italic}
+    header span{color:#ffa33d}
+    main{max-width:900px;margin:25px auto;padding:0 15px}
+    .box{background:white;border-radius:17px;padding:25px;box-shadow:0 6px 20px #092f6c16;margin-bottom:18px}
+    h1,h2{color:var(--blue)}
+    h1{font-size:25px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tabs button{background:#eaf1fa;color:var(--blue)}
+    button{border:0;border-radius:9px;padding:12px 17px;font-weight:700;cursor:pointer}
+    button.primary{background:var(--orange);color:white}
+    button:disabled{opacity:.5;cursor:wait}
+    input,select{width:100%;padding:12px;border:1px solid #bdc9da;border-radius:8px;margin:6px 0 14px;font:inherit}
+    label{font-weight:bold;font-size:14px}
+    .hidden{display:none}
+    .msg{padding:12px;background:#eef6ff;border-radius:8px;white-space:pre-wrap;min-height:18px}
+    .warning{background:#fff3df;padding:13px;border-radius:8px;font-size:14px}
+    a{color:var(--blue)}
+    button:focus-visible,input:focus-visible{outline:3px solid #ffad55}
+    footer{text-align:center;color:#62758e;font-size:13px;padding:20px}
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Compra<span>ê</span> 🛍️</strong>
+    <p>O Brasil inteiro comprando e vendendo!</p>
+  </header>
+  <main>
+    <div class="box">
+      <h1>Área do vendedor</h1>
+      <p>Crie sua conta ou entre para publicar e gerenciar os produtos da sua loja.</p>
+      <p id="setup" class="warning hidden">⚙️ Falta configurar o Supabase. Preencha o arquivo <b>config.js</b> com a URL e a chave pública do seu projeto e publique os arquivos novamente.</p>
+      <div id="loggedOut">
+        <div class="tabs">
+          <button type="button" id="showSignup">Criar conta</button>
+          <button type="button" id="showLogin">Entrar</button>
+          <button type="button" id="showReset">Esqueci minha senha</button>
+        </div>
+        <form id="signup">
+          <h2>Cadastrar minha loja</h2>
+          <label>Nome da loja<input name="loja" required minlength="2" maxlength="80" autocomplete="organization"></label>
+          <label>Tipo de vendedor<select name="tipo"><option value="CPF">Pessoa física (CPF)</option><option value="CNPJ">Empresa (CNPJ)</option></select></label>
+          <label>Seu e-mail<input name="email" type="email" required autocomplete="email"></label>
+          <label>Crie uma senha (mínimo 8 caracteres)<input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
+          <button class="primary" type="submit">Criar conta</button>
+        </form>
+        <form id="login" class="hidden">
+          <h2>Entrar na minha loja</h2>
+          <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
+          <label>Senha<input name="senha" type="password" required autocomplete="current-password"></label>
+          <button class="primary" type="submit">Entrar</button>
+        </form>
+        <form id="reset" class="hidden">
+          <h2>Recuperar acesso</h2>
+          <label>E-mail cadastrado<input name="email" type="email" required autocomplete="email"></label>
+          <button class="primary" type="submit">Enviar link de recuperação</button>
+        </form>
+        <form id="newPassword" class="hidden">
+          <h2>Definir nova senha</h2>
+          <label>Nova senha<input name="senha" type="password" minlength="8" required autocomplete="new-password"></label>
+          <button class="primary" type="submit">Salvar nova senha</button>
+        </form>
+      </div>
+      <div id="loggedIn" class="hidden">
+        <h2>Bem-vindo à sua loja!</h2>
+        <p id="userInfo"></p>
+        <p class="warning">✅ Seu acesso está autenticado. Os produtos publicados aparecem na vitrine do Compraê.</p>
+        <button id="logout" class="primary" type="button">Sair da conta</button>
+      </div>
+      <p id="message" class="msg" role="status" aria-live="polite">Preencha os dados para começar.</p>
+    </div>
+    <p><a href="../index.html">← Voltar à página inicial do Compraê</a></p>
+  </main>
+  <footer>Compraê • Cadastro de vendedores • Não informe CPF ou CNPJ completo nesta versão.</footer>
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="./seller-auth.js?v=1"></script>
+  <script src="./seller-products.js?v=2"></script>
+</body>
+</html>
