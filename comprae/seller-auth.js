@@ -46,6 +46,39 @@
     }
   }
 
+  async function refreshDocumentClaim(user) {
+    const form = $('documentClaimForm');
+    if (!user) {
+      form.classList.add('hidden');
+      return false;
+    }
+
+    const { data, error } = await client.rpc('has_seller_document_claim');
+    if (error) {
+      throw new Error(error.message);
+    }
+    const hasClaim = data === true;
+    form.classList.toggle('hidden', hasClaim);
+    if (!hasClaim) {
+      const type = user.user_metadata?.tipo === 'CNPJ' ? 'CNPJ' : 'CPF';
+      $('claimDocumentLabel').firstChild.textContent = 'Número do ' + type;
+      $('claimDocumentNumber').placeholder = 'Digite seu ' + type;
+      setMessage('Confirme o CPF/CNPJ da loja antes de publicar ou editar produtos.');
+    }
+    return hasClaim;
+  }
+
+  function syncAccount(user) {
+    showAccount(user);
+    if (user) {
+      refreshDocumentClaim(user).catch(error => {
+        setMessage('Não foi possível verificar o documento da loja: ' + error.message);
+      });
+    } else {
+      $('documentClaimForm').classList.add('hidden');
+    }
+  }
+
   const config = window.COMPRAE_CONFIG || {};
   if (
     config.url &&
@@ -64,6 +97,19 @@
   $('showSignup').addEventListener('click', () => showForm('signup'));
   $('showLogin').addEventListener('click', () => showForm('login'));
   $('showReset').addEventListener('click', () => showForm('reset'));
+  $('signup').elements.namedItem('tipo').addEventListener('change', event => {
+    const type = event.currentTarget.value;
+    $('signupDocumentLabel').firstChild.textContent = 'Número do ' + type;
+    $('signupDocument').placeholder = 'Digite seu ' + type;
+  });
+  $('toggleSignupPassword').addEventListener('click', event => {
+    const button = event.currentTarget;
+    const password = $('signupPassword');
+    const show = password.type === 'password';
+    password.type = show ? 'text' : 'password';
+    button.textContent = show ? 'Ocultar senha' : 'Mostrar senha';
+    button.setAttribute('aria-pressed', String(show));
+  });
 
   $('signup').addEventListener('submit', async event => {
     event.preventDefault();
@@ -80,7 +126,9 @@
         options: {
           data: {
             loja: String(values.get('loja')).trim(),
-            tipo: String(values.get('tipo'))
+            tipo: String(values.get('tipo')),
+            document_number: String(values.get('document_number')).trim(),
+            document_consent: values.get('documentConsent') === 'on'
           },
           emailRedirectTo: location.origin + location.pathname
         }
@@ -96,6 +144,36 @@
       );
     } catch (error) {
       setMessage('Erro: ' + errorText(error));
+    } finally {
+      setBusy(form, false);
+    }
+  });
+
+  $('documentClaimForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!ready()) {
+      return;
+    }
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setBusy(form, true);
+    try {
+      const { error } = await client.rpc('claim_seller_document', {
+        p_document_number: String(values.get('document_number')).trim(),
+        p_consent: values.get('documentConsent') === 'on'
+      });
+      if (error) {
+        throw error;
+      }
+      form.reset();
+      form.classList.add('hidden');
+      window.dispatchEvent(new Event('comprae:document-verified'));
+      setMessage('Documento confirmado. Você já pode publicar e editar produtos.');
+    } catch (error) {
+      console.error('Seller document claim failed:', error);
+      setMessage(
+        'Não foi possível confirmar o documento. Confira os dados e tente novamente. Se persistir, procure o suporte.'
+      );
     } finally {
       setBusy(form, false);
     }
@@ -166,7 +244,7 @@
       form.reset();
       setMessage('Senha atualizada. Você pode acessar sua conta.');
       const { data } = await client.auth.getUser();
-      showAccount(data.user);
+      syncAccount(data.user);
     } catch (error) {
       setMessage('Erro: ' + errorText(error));
     } finally {
@@ -191,17 +269,17 @@
     client.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         recovery = true;
-        showAccount(null);
+        syncAccount(null);
         showForm('newPassword');
         setMessage('Defina sua nova senha.');
       } else if (!recovery) {
-        showAccount(session?.user || null);
+        syncAccount(session?.user || null);
       }
     });
     client.auth.getUser()
       .then(({ data, error }) => {
         if (!error && !recovery) {
-          showAccount(data.user);
+          syncAccount(data.user);
         }
       })
       .catch(() => {

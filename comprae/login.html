@@ -21,6 +21,11 @@
     button.primary{background:var(--orange);color:white}
     button:disabled{opacity:.5;cursor:wait}
     input,select{width:100%;padding:12px;border:1px solid #bdc9da;border-radius:8px;margin:6px 0 14px;font:inherit}
+    .password-field{display:flex;gap:8px;margin:6px 0 14px}
+    .password-field input{flex:1;min-width:0;margin:0}
+    .password-field button{background:#eaf1fa;color:var(--blue);white-space:nowrap}
+    .consent-check{display:flex;align-items:flex-start;gap:8px;margin:0 0 14px;font-weight:400;line-height:1.4}
+    .consent-check input{width:auto;flex:none;margin:2px 0 0}
     label{font-weight:bold;font-size:14px}
     .hidden{display:none}
     .msg{padding:12px;background:#eef6ff;border-radius:8px;white-space:pre-wrap;min-height:18px}
@@ -50,8 +55,11 @@
           <h2>Cadastrar minha loja</h2>
           <label>Nome da loja<input name="loja" required minlength="2" maxlength="80" autocomplete="organization"></label>
           <label>Tipo de vendedor<select name="tipo"><option value="CPF">Pessoa física (CPF)</option><option value="CNPJ">Empresa (CNPJ)</option></select></label>
+          <label id="signupDocumentLabel">Número do CPF<input id="signupDocument" name="document_number" type="text" required maxlength="18" autocomplete="off" autocapitalize="characters" placeholder="Digite seu CPF"></label>
+          <p class="warning">O documento será usado para evitar contas duplicadas. O número completo não ficará no perfil nem será salvo no banco; será armazenado apenas um identificador protegido.</p>
+          <label class="consent-check"><input name="documentConsent" type="checkbox" required>Autorizo o uso do meu CPF/CNPJ para verificar se este documento já está vinculado a outra conta.</label>
           <label>Seu e-mail<input name="email" type="email" required autocomplete="email"></label>
-          <label>Crie uma senha (mínimo 8 caracteres)<input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
+          <label>Crie uma senha (mínimo 8 caracteres)<span class="password-field"><input id="signupPassword" name="senha" type="password" required minlength="8" autocomplete="new-password"><button id="toggleSignupPassword" type="button" aria-pressed="false">Mostrar senha</button></span></label>
           <button class="primary" type="submit">Criar conta</button>
         </form>
         <form id="login" class="hidden">
@@ -74,6 +82,13 @@
       <div id="loggedIn" class="hidden">
         <h2>Bem-vindo à sua loja!</h2>
         <p id="userInfo"></p>
+        <form id="documentClaimForm" class="hidden">
+          <h3>Confirmar documento do vendedor</h3>
+          <p class="warning">Para proteger a conta e publicar produtos, informe o CPF/CNPJ desta loja. O número completo não ficará salvo; será armazenado apenas um identificador protegido.</p>
+          <label id="claimDocumentLabel">Número do CPF/CNPJ<input id="claimDocumentNumber" name="document_number" type="text" required maxlength="18" autocomplete="off" autocapitalize="characters"></label>
+          <label class="consent-check"><input name="documentConsent" type="checkbox" required>Autorizo o uso do meu CPF/CNPJ para verificar se este documento já está vinculado a outra conta.</label>
+          <button class="primary" type="submit">Confirmar documento</button>
+        </form>
         <p class="warning">✅ Seu acesso está autenticado. Os produtos publicados aparecem na vitrine do Compraê.</p>
         <button id="logout" class="primary" type="button">Sair da conta</button>
       </div>
@@ -81,10 +96,10 @@
     </div>
     <p><a href="../index.html">← Voltar à página inicial do Compraê</a></p>
   </main>
-  <footer>Compraê • Cadastro de vendedores • Não informe CPF ou CNPJ completo nesta versão.</footer>
+  <footer>Compraê • Seus dados de documento são usados somente para evitar cadastros duplicados.</footer>
   <script src="./config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="./seller-auth.js?v=1"></script>
-  <script src="./seller-products.js?v=2"></script>
+  <script src="./seller-auth.js?v=3"></script>
+  <script src="./seller-products.js?v=3"></script>
 </body>
 </html>

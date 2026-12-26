@@ -9,6 +9,7 @@
 
   const panel = document.createElement('section');
   panel.className = 'box';
+  panel.hidden = true;
   const title = document.createElement('h2');
   title.textContent = 'Meus produtos';
   const description = document.createElement('p');
@@ -115,6 +116,7 @@
   let user = null;
   let editingId = null;
   let editingProduct = null;
+  let accessRequest = 0;
 
   function setMessage(text) {
     message.textContent = text;
@@ -205,7 +207,7 @@
   }
 
   async function loadProducts() {
-    if (!user) {
+    if (!user || panel.hidden) {
       return;
     }
     const { data, error } = await client
@@ -417,17 +419,51 @@
     setMessage('Edição cancelada.');
   });
 
-  client.auth.onAuthStateChange((_event, session) => {
+  async function syncSellerAccess(session) {
+    const request = ++accessRequest;
     user = session?.user || null;
-    if (user) {
-      window.setTimeout(() => {
-        loadProducts().catch(error => {
-          setMessage('Não foi possível carregar seus produtos: ' + error.message);
-        });
-      }, 0);
-    } else {
+    if (!user) {
+      panel.hidden = true;
       list.replaceChildren();
+      return;
     }
+
+    const { data, error } = await client.rpc('has_seller_document_claim');
+    if (error) {
+      throw new Error(error.message);
+    }
+    if (request !== accessRequest) {
+      return;
+    }
+
+    panel.hidden = data !== true;
+    if (panel.hidden) {
+      list.replaceChildren();
+      return;
+    }
+    await loadProducts();
+  }
+
+  client.auth.onAuthStateChange((_event, session) => {
+    window.setTimeout(() => {
+      syncSellerAccess(session).catch(error => {
+        panel.hidden = true;
+        setMessage('Não foi possível verificar o documento do vendedor: ' + error.message);
+      });
+    }, 0);
+  });
+
+  window.addEventListener('comprae:document-verified', () => {
+    client.auth.getUser()
+      .then(({ data, error }) => {
+        if (error) {
+          throw new Error(error.message);
+        }
+        return syncSellerAccess({ user: data.user });
+      })
+      .catch(error => {
+        setMessage('Documento confirmado, mas não foi possível atualizar os produtos: ' + error.message);
+      });
   });
 
   client.auth.getUser()
@@ -435,12 +471,7 @@
       if (error) {
         throw error;
       }
-      user = data.user;
-      if (user) {
-        loadProducts().catch(loadError => {
-          setMessage('Não foi possível carregar seus produtos: ' + loadError.message);
-        });
-      }
+      return syncSellerAccess({ user: data.user });
     })
     .catch(error => {
       setMessage('Não foi possível verificar sua sessão: ' + error.message);
