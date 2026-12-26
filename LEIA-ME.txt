@@ -1,0 +1,32 @@
+COMPRAÊ - CADASTRO DE VENDEDORES E PRODUTOS
+
+ESTRUTURA DO SITE
+- index.html: página inicial e vitrine pública.
+- comprae/login.html: cadastro, login, recuperação de senha e painel do vendedor.
+- comprae/config.js: URL e chave pública do Supabase.
+- comprae/store.js e comprae/seller-products.js: vitrine e gerenciamento dos produtos.
+- comprae/supabase-schema.sql: tabelas e regras de acesso necessárias.
+
+CONFIGURAÇÃO DO SUPABASE
+1. Crie um projeto em https://supabase.com/dashboard.
+2. No arquivo comprae/config.js, substitua a URL de exemplo e a chave
+   Publishable (sb_publishable_...) do projeto.
+3. No Supabase, abra SQL Editor, cole o conteúdo de comprae/supabase-schema.sql
+   e execute. Esse passo cria a tabela de produtos, o armazenamento de imagens e
+   as regras para que cada vendedor gerencie somente seus próprios anúncios.
+4. Em Authentication > URL Configuration, configure o domínio publicado como
+   Site URL e adicione como Redirect URL o endereço completo
+   https://SEU-DOMINIO/comprae/login.html.
+5. Mantenha a confirmação de e-mail ativada em Authentication > Providers > Email.
+
+PUBLICAÇÃO E USO
+- Publique index.html e a pasta comprae inteira, preservando essa estrutura.
+- Acesse o site por um endereço HTTPS; não use file:// para testar login.
+- O botão Vender abre cadastro/login em uma nova página.
+- Depois de entrar, o vendedor pode publicar, editar e excluir produtos.
+- Produtos publicados aparecem imediatamente na vitrine. A foto é opcional:
+  envie um arquivo JPG, PNG ou WebP de até 5 MB, ou informe um link público.
+- Use apenas a chave Publishable no config.js. Nunca coloque sb_secret_ ou
+  service_role em arquivos públicos.
+
+O checkout ainda é demonstrativo e não processa pagamentos ou pedidos reais.
