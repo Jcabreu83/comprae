@@ -3,36 +3,49 @@
 
   const container = document.getElementById('sellerProducts');
   const config = window.COMPRAE_CONFIG || {};
+  let products = [];
+  let filter = { category: 'Todos', query: '' };
 
   function showMessage(text) {
     container.textContent = text;
   }
 
-  function render(products) {
-    container.replaceChildren();
+  function imageUrls(product) {
+    const urls = Array.isArray(product.image_urls) ? product.image_urls.filter(Boolean) : [];
+    if (!urls.length && product.image_url) {
+      urls.push(product.image_url);
+    }
+    return urls;
+  }
 
-    if (!products.length) {
-      showMessage('Ainda não há produtos publicados por vendedores.');
+  function render() {
+    container.replaceChildren();
+    const visible = products.filter(product =>
+      (filter.category === 'Todos' || product.category === filter.category) &&
+      product.name.toLocaleLowerCase('pt-BR').includes(filter.query)
+    );
+    if (!visible.length) {
+      showMessage(products.length
+        ? 'Nenhum produto encontrado. Tente outra busca ou categoria.'
+        : 'Ainda não há produtos publicados por vendedores.');
       return;
     }
 
-    for (const product of products) {
-      const card = document.createElement('article');
+    for (const product of visible) {
+      const card = document.createElement('a');
       card.className = 'card';
-
+      card.href = './comprae/product.html?id=' + encodeURIComponent(product.id);
       const photo = document.createElement('div');
-      photo.className = 'photo';
-      photo.setAttribute('aria-hidden', 'true');
-      const imageUrl = product.image_url;
-      if (imageUrl) {
+      photo.className = 'product-photo';
+      const urls = imageUrls(product);
+      if (urls.length) {
         try {
-          const parsedUrl = new URL(imageUrl);
+          const parsedUrl = new URL(urls[0]);
           if (parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:') {
             const image = document.createElement('img');
             image.src = parsedUrl.href;
             image.alt = product.name;
             image.loading = 'lazy';
-            image.style.cssText = 'width:100%;height:100%;object-fit:contain';
             photo.appendChild(image);
           }
         } catch (error) {
@@ -40,26 +53,28 @@
         }
       }
       if (!photo.childElementCount) {
-        photo.textContent = '📦';
+        const placeholder = document.createElement('span');
+        placeholder.className = 'placeholder';
+        placeholder.setAttribute('aria-hidden', 'true');
+        placeholder.textContent = '📦';
+        photo.appendChild(placeholder);
       }
 
       const details = document.createElement('div');
-      details.className = 'details';
-      const seller = document.createElement('small');
-      seller.textContent = product.store_name + ' • ' + product.category;
-      const title = document.createElement('h3');
-      title.textContent = product.name;
-      const description = document.createElement('p');
-      description.textContent = product.description;
-      const price = document.createElement('div');
-      price.className = 'price';
+      details.className = 'product-info';
+      const category = document.createElement('span');
+      category.className = 'product-category';
+      category.textContent = product.category;
+      const name = document.createElement('h3');
+      name.className = 'product-name';
+      name.textContent = product.name;
+      const price = document.createElement('span');
+      price.className = 'product-price';
       price.textContent = Number(product.price).toLocaleString('pt-BR', {
         style: 'currency',
         currency: 'BRL'
       });
-      const stock = document.createElement('small');
-      stock.textContent = 'Estoque: ' + product.stock;
-      details.append(seller, title, description, price, stock);
+      details.append(category, name, price);
       card.append(photo, details);
       container.appendChild(card);
     }
@@ -73,7 +88,7 @@
 
     const { data, error } = await window.COMPRAE_SUPABASE_CLIENT
       .from('products')
-      .select('id,store_name,name,category,description,price,stock,image_url')
+      .select('id,name,category,price,image_url,image_urls')
       .eq('status', 'published')
       .gt('stock', 0)
       .order('created_at', { ascending: false });
@@ -83,7 +98,8 @@
       return;
     }
 
-    render(data || []);
+    products = data || [];
+    render();
   }
 
   if (!container) {
@@ -105,6 +121,11 @@
       config.publishableKey
     );
   }
+
+  window.addEventListener('comprae-filter', event => {
+    filter = event.detail;
+    render();
+  });
 
   if (window.BroadcastChannel) {
     const updates = new BroadcastChannel('comprae-products');

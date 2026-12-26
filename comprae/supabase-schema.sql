@@ -9,12 +9,22 @@ create table if not exists public.products (
   stock integer not null check (stock > 0),
   image_url text check (image_url is null or image_url ~ '^https?://'),
   image_path text,
+  image_urls text[] not null default '{}'::text[],
+  image_paths text[] not null default '{}'::text[],
   status text not null default 'published' check (status in ('published', 'draft')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 alter table public.products add column if not exists image_path text;
+alter table public.products add column if not exists image_urls text[] not null default '{}'::text[];
+alter table public.products add column if not exists image_paths text[] not null default '{}'::text[];
+update public.products
+set image_urls = array[image_url]
+where cardinality(image_urls) = 0 and image_url is not null;
+update public.products
+set image_paths = array[image_path]
+where cardinality(image_paths) = 0 and image_path is not null;
 alter table public.products enable row level security;
 
 grant select on public.products to anon, authenticated;

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Produto | Compraê</title>
+  <style>
+    :root{--blue:#092f6c;--orange:#ff7900;--bg:#f5f7fb;--text:#162b47}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+    header{background:var(--blue);color:white;padding:17px 20px}
+    header a{color:white;text-decoration:none;font-size:23px;font-weight:bold}
+    main{max-width:1000px;margin:28px auto;padding:0 18px}
+    .back{display:inline-block;color:var(--blue);margin-bottom:18px}
+    .panel{background:white;border-radius:18px;padding:24px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:28px;box-shadow:0 4px 18px #17365b12}
+    .gallery{min-width:0}
+    .main-photo{height:390px;background:#f0f4fa;border-radius:14px;display:grid;place-items:center;overflow:hidden;font-size:100px}
+    .main-photo img{width:100%;height:100%;object-fit:contain}
+    .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .thumb{width:70px;height:70px;border:2px solid transparent;border-radius:9px;padding:0;overflow:hidden;background:#f0f4fa}
+    .thumb.active{border-color:var(--orange)}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .info{align-self:center}
+    .category{color:#63758a;font-size:14px}
+    h1{color:var(--blue);line-height:1.2;font-size:30px;margin:8px 0 16px}
+    .price{font-size:30px;color:var(--blue);font-weight:900;margin:14px 0}
+    .description{line-height:1.6;white-space:pre-wrap}
+    .seller,.stock{color:#536981}
+    .primary{background:var(--orange);color:white;border:0;border-radius:9px;padding:13px 18px;font-weight:bold}
+    .message{padding:16px;background:white;border-radius:10px}
+    footer{text-align:center;color:#62758e;padding:25px}
+    @media(max-width:700px){.panel{grid-template-columns:1fr;padding:16px}.main-photo{height:280px}h1{font-size:25px}}
+  </style>
+</head>
+<body>
+  <header><a href="../index.html">Compraê 🛍️</a></header>
+  <main>
+    <a class="back" href="../index.html">← Voltar à vitrine</a>
+    <div id="product" class="message" role="status" aria-live="polite">Carregando produto...</div>
+  </main>
+  <footer>Compraê • O Brasil inteiro comprando e vendendo!</footer>
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="./demo-products.js"></script>
+  <script src="./product-detail.js"></script>
+</body>
+</html>

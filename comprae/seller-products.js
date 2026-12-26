@@ -45,13 +45,19 @@
       control = document.createElement('input');
       control.type = 'file';
       control.accept = 'image/jpeg,image/png,image/webp';
+      control.multiple = true;
     } else if (type === 'textarea') {
       control = document.createElement('textarea');
-      control.rows = 4;
-      control.maxLength = 2000;
-      control.required = true;
+      control.rows = name === 'image_urls_input' ? 3 : 4;
+      control.maxLength = name === 'description' ? 2000 : 2000;
+      control.required = name === 'description';
+      control.placeholder = name === 'image_urls_input' ? 'https://... (uma foto por linha)' : '';
       control.style.cssText =
         'width:100%;padding:12px;border:1px solid #bdc9da;border-radius:8px;margin:6px 0 14px;font:inherit';
+    } else if (type === 'checkbox') {
+      control = document.createElement('input');
+      control.type = 'checkbox';
+      control.style.cssText = 'width:auto;margin:8px';
     } else {
       control = document.createElement('input');
       control.type = type;
@@ -65,9 +71,6 @@
         control.min = name === 'price' ? '0.01' : '1';
         control.max = name === 'price' ? '999999999' : '100000';
         control.required = true;
-      }
-      if (name === 'image_url') {
-        control.placeholder = 'https://... (opcional)';
       }
     }
     control.name = name;
@@ -90,8 +93,9 @@
     field('Preço (R$)', 'price', 'number'),
     field('Quantidade em estoque', 'stock', 'number'),
     field('Descrição', 'description', 'textarea'),
-    field('Foto do produto (opcional, até 5 MB)', 'image_file', 'file'),
-    field('Link público da foto (opcional)', 'image_url', 'url')
+    field('Enviar até 5 fotos (JPG, PNG ou WebP; máximo de 5 MB por foto)', 'image_files', 'file'),
+    field('Links públicos das fotos (opcional; uma URL por linha, até 5)', 'image_urls_input', 'textarea'),
+    field('Remover todas as fotos atuais ao salvar', 'remove_existing_images', 'checkbox')
   );
 
   const submit = document.createElement('button');
@@ -124,9 +128,24 @@
     }
   }
 
-  async function removeImage(path) {
+  function photoData(product) {
+    let urls = Array.isArray(product.image_urls) ? product.image_urls.filter(Boolean) : [];
+    let paths = Array.isArray(product.image_paths) ? product.image_paths.filter(Boolean) : [];
+    if (!urls.length && product.image_url) {
+      urls = [product.image_url];
+    }
+    if (!paths.length && product.image_path) {
+      paths = [product.image_path];
+    }
+    return { urls, paths };
+  }
+
+  async function removeImages(paths) {
+    if (!paths.length) {
+      return null;
+    }
     try {
-      const { error } = await client.storage.from('product-images').remove([path]);
+      const { error } = await client.storage.from('product-images').remove(paths);
       return error?.message || null;
     } catch (error) {
       return error.message;
@@ -149,6 +168,7 @@
       const details = document.createElement('div');
       const name = document.createElement('strong');
       name.textContent = product.name;
+      const photos = photoData(product);
       const summary = document.createElement('p');
       summary.textContent =
         product.category +
@@ -159,7 +179,9 @@
         }) +
         ' • Estoque: ' +
         product.stock +
-        ' • Publicado';
+        ' • ' +
+        photos.urls.length +
+        ' foto(s) • Publicado';
       details.append(name, summary);
 
       const actions = document.createElement('div');
@@ -188,7 +210,7 @@
     }
     const { data, error } = await client
       .from('products')
-      .select('id,name,category,description,price,stock,image_url,image_path')
+      .select('id,name,category,description,price,stock,image_url,image_path,image_urls,image_paths')
       .eq('seller_id', user.id)
       .order('created_at', { ascending: false });
     if (error) {
@@ -204,13 +226,19 @@
     form.elements.namedItem('price').value = product.price;
     form.elements.namedItem('stock').value = product.stock;
     form.elements.namedItem('description').value = product.description;
-    form.elements.namedItem('image_file').value = '';
-    form.elements.namedItem('image_url').value = product.image_path ? '' : product.image_url || '';
+    form.elements.namedItem('image_files').value = '';
+    form.elements.namedItem('image_urls_input').value = '';
+    form.elements.namedItem('remove_existing_images').checked = false;
     editingProduct = product;
+    const current = photoData(product).urls.length;
     formHeading.textContent = 'Editar produto';
     submit.textContent = 'Salvar alterações';
     cancelEdit.hidden = false;
-    setMessage('Edite os dados e salve para atualizar o anúncio.');
+    setMessage(
+      'Este produto tem ' +
+        current +
+        ' foto(s). Selecione novas fotos ou informe links para substituir as atuais.'
+    );
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -239,16 +267,10 @@
     if (!data?.length) {
       throw new Error('O produto não foi encontrado ou você não tem permissão para excluí-lo.');
     }
-    if (product.image_path) {
-      const imageError = await removeImage(product.image_path);
-      if (imageError) {
-        setMessage('Produto excluído, mas não foi possível remover sua foto: ' + imageError);
-      } else {
-        setMessage('Produto excluído.');
-      }
-    } else {
-      setMessage('Produto excluído.');
-    }
+    const imageError = await removeImages(photoData(product).paths);
+    setMessage(imageError
+      ? 'Produto excluído, mas não foi possível remover todas as fotos: ' + imageError
+      : 'Produto excluído.');
     loadProducts().catch(error => {
       setMessage('Produto excluído, mas não foi possível atualizar a lista: ' + error.message);
     });
@@ -263,52 +285,66 @@
     }
 
     const values = new FormData(form);
-    const file = form.elements.namedItem('image_file').files[0] || null;
-    const suppliedImageUrl = String(values.get('image_url') || '').trim();
-    let imageUrl = suppliedImageUrl || editingProduct?.image_url || null;
-    let imagePath = suppliedImageUrl ? null : editingProduct?.image_path || null;
+    const files = Array.from(form.elements.namedItem('image_files').files);
+    const suppliedUrls = String(values.get('image_urls_input') || '')
+      .split(/\r?\n/)
+      .map(url => url.trim())
+      .filter(Boolean);
+    const removeExistingImages = form.elements.namedItem('remove_existing_images').checked;
+    if (files.length > 5 || suppliedUrls.length > 5 || files.length + suppliedUrls.length > 5) {
+      setMessage('Use no máximo 5 fotos, somando arquivos enviados e links.');
+      return;
+    }
+
     const fileExtensions = {
       'image/jpeg': 'jpg',
       'image/png': 'png',
       'image/webp': 'webp'
     };
-    if (file && !fileExtensions[file.type]) {
-      setMessage('Use uma imagem JPG, PNG ou WebP.');
-      return;
+    for (const file of files) {
+      if (!fileExtensions[file.type]) {
+        setMessage('Use imagens JPG, PNG ou WebP.');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setMessage('Cada foto deve ter no máximo 5 MB.');
+        return;
+      }
     }
-    if (file && file.size > 5 * 1024 * 1024) {
-      setMessage('A imagem deve ter no máximo 5 MB.');
-      return;
-    }
-    if (suppliedImageUrl) {
+    for (const url of suppliedUrls) {
       try {
-        const parsedUrl = new URL(suppliedImageUrl);
+        const parsedUrl = new URL(url);
         if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
-          throw new Error('Use um endereço de imagem começando com http:// ou https://.');
+          throw new Error();
         }
-      } catch (error) {
-        setMessage(error.message || 'Informe um endereço de imagem válido.');
+      } catch {
+        setMessage('Informe links de foto válidos, começando com http:// ou https://.');
         return;
       }
     }
 
+    const replacingPhotos = files.length > 0 || suppliedUrls.length > 0 || removeExistingImages;
+    const previousPhotos = editingProduct ? photoData(editingProduct) : { urls: [], paths: [] };
+    const photoUrls = replacingPhotos ? [...suppliedUrls] : [...previousPhotos.urls];
+    const photoPaths = replacingPhotos ? [] : [...previousPhotos.paths];
     submit.disabled = true;
     setMessage('Salvando produto...');
-    let uploadedPath = null;
+    const uploadedPaths = [];
     let saved = false;
+    let cleanupWarning = '';
 
     try {
-      if (file) {
-        uploadedPath = user.id + '/' + crypto.randomUUID() + '.' + fileExtensions[file.type];
+      for (const file of files) {
+        const path = user.id + '/' + crypto.randomUUID() + '.' + fileExtensions[file.type];
         const { error: uploadError } = await client.storage
           .from('product-images')
-          .upload(uploadedPath, file, { contentType: file.type, upsert: false });
+          .upload(path, file, { contentType: file.type, upsert: false });
         if (uploadError) {
-          uploadedPath = null;
-          throw new Error('Não foi possível enviar a foto: ' + uploadError.message);
+          throw new Error('Não foi possível enviar uma foto: ' + uploadError.message);
         }
-        imagePath = uploadedPath;
-        imageUrl = client.storage.from('product-images').getPublicUrl(uploadedPath).data.publicUrl;
+        uploadedPaths.push(path);
+        photoPaths.push(path);
+        photoUrls.push(client.storage.from('product-images').getPublicUrl(path).data.publicUrl);
       }
 
       const product = {
@@ -319,8 +355,10 @@
         description: String(values.get('description')).trim(),
         price: Number(values.get('price')),
         stock: Number(values.get('stock')),
-        image_url: imageUrl,
-        image_path: imagePath,
+        image_url: photoUrls[0] || null,
+        image_path: photoPaths[0] || null,
+        image_urls: photoUrls,
+        image_paths: photoPaths,
         status: 'published'
       };
 
@@ -342,34 +380,26 @@
         throw new Error(result.error.message);
       }
       saved = true;
-      uploadedPath = null;
-      if (editingProduct?.image_path && editingProduct.image_path !== imagePath) {
-        const oldImageError = await removeImage(editingProduct.image_path);
-        if (oldImageError) {
-          setMessage(
-            'Produto atualizado, mas não foi possível remover a foto anterior: ' +
-              oldImageError
-          );
-          clearForm();
-          await loadProducts();
-          notifyStorefront();
-          return;
+
+      if (replacingPhotos && previousPhotos.paths.length) {
+        const cleanupError = await removeImages(previousPhotos.paths);
+        if (cleanupError) {
+          cleanupWarning = ' Não foi possível remover fotos antigas: ' + cleanupError;
         }
       }
-      setMessage(
-        editingId
-          ? 'Produto atualizado e publicado na vitrine.'
-          : 'Produto publicado na vitrine.'
-      );
+      const successMessage = editingId
+        ? 'Produto atualizado e publicado na vitrine.'
+        : 'Produto publicado na vitrine.';
       clearForm();
       await loadProducts();
+      setMessage(successMessage + cleanupWarning);
       notifyStorefront();
     } catch (error) {
       let cleanupMessage = '';
-      if (!saved && uploadedPath) {
-        const cleanupError = await removeImage(uploadedPath);
+      if (!saved && uploadedPaths.length) {
+        const cleanupError = await removeImages(uploadedPaths);
         if (cleanupError) {
-          cleanupMessage = ' A foto enviada também não foi removida: ' + cleanupError;
+          cleanupMessage = ' As fotos enviadas também não foram removidas: ' + cleanupError;
         }
       }
       setMessage(
