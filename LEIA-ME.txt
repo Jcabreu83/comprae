@@ -10,6 +10,7 @@ ARQUIVOS PRINCIPAIS
 - comprae/login.html: cadastro, login e recuperacao de senha dos vendedores.
 - comprae/seller-auth.js: fluxo de autenticacao dos vendedores.
 - comprae/seller-products.js: cadastro, edicao, exclusao e fotos dos produtos.
+- comprae/seller-document-protection.sql: protecao privada contra reutilizacao de CPF/CNPJ.
 - comprae/store.js: produtos publicados na vitrine.
 - comprae/demo-products.js e comprae/storefront.js: produtos ilustrativos e interacoes da vitrine.
 - comprae/config.js: URL e chave Publishable do Supabase.
@@ -24,6 +25,13 @@ FOTOS DOS PRODUTOS
 SUPABASE
 - O projeto ja esta configurado. A chave Publishable pode ficar no site publico; nunca use uma chave
   sb_secret_ ou service_role em arquivos publicados.
+- Antes de aceitar novos vendedores, execute comprae/seller-document-protection.sql uma vez no SQL
+  Editor do Supabase. A migracao cria uma chave aleatoria no Vault e um identificador HMAC unico;
+  o numero completo do documento nao fica no perfil nem na tabela de vendedores.
+- O cadastro pede consentimento e valida CPF/CNPJ no servidor. Vendedores que ja tinham conta devem
+  entrar e confirmar seu documento uma vez antes de voltar a publicar ou editar produtos.
+- A verificacao impede reutilizar o mesmo documento em outra conta, mas nao confirma a identidade
+  de quem o informou; isso exigiria um servico adicional de verificacao de titularidade.
 - O arquivo comprae/supabase-schema.sql inclui as colunas image_urls e image_paths necessarias
   para as galerias. Se ainda nao aplicou essa atualizacao, execute o arquivo no SQL Editor do Supabase.
 - Em Authentication > URL Configuration, mantenha o Site URL
@@ -32,6 +40,9 @@ SUPABASE
 
 USO
 - O botao Anunciar abre a area do vendedor.
+- No cadastro, use Mostrar senha para conferir a senha digitada.
+- Escolha CPF para pessoa fisica ou CNPJ para empresa; e obrigatorio consentir com a checagem
+  privada de duplicidade.
 - O vendedor precisa confirmar o cadastro pelo e-mail para entrar e publicar produtos.
 - Os anuncios publicados aparecem na vitrine publica.
 - Os produtos demonstrativos, carrinho e precos ilustrativos nao processam pedidos ou pagamentos reais.
